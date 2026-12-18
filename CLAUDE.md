@@ -9,20 +9,24 @@ supersetbot is a utility bot for Apache Superset that helps with GitHub, CI, and
 ## Development Commands
 
 ### Install and Run
+
 ```bash
-nvm use 20
+nvm use 24
 npm install
 ./src/supersetbot  # or: npm run supersetbot
 ```
 
 ### Testing
+
 ```bash
-npm test  # Runs Jest tests with experimental VM modules
+npm test  # Runs unit tests with experimental VM modules
 ```
 
-### Linting
+### Linting / Formatting
+
 ```bash
-npm run lint  # Runs ESLint on all files
+npm run lint    # Runs Oxlint on all files
+npm run format  # Runs Oxfmt on all files
 ```
 
 ## Architecture
@@ -51,13 +55,12 @@ npm run lint  # Runs ESLint on all files
 
 ## Testing Approach
 
-- Jest is configured for ES modules with `--experimental-vm-modules`
 - Test files follow the `*.test.js` naming convention
 - Tests exist for core modules: cli, docker, utils, and index
 
 ## Important Notes
 
-- The bot requires Node.js 20 or higher
+- The bot requires Node.js 24 or higher
 - Uses ES modules (`"type": "module"` in package.json)
 - GitHub authentication is handled via environment variables
 - Rate limiting is built into GitHub API calls via @octokit/plugin-throttling

@@ -1,12 +1,12 @@
-import simpleGit from 'simple-git';
-import semver from 'semver';
+import simpleGit from "simple-git";
+import semver from "semver";
 
-import GitRelease from './git_release.js';
+import GitRelease from "./git_release.js";
 
 export default class Git {
   #releaseTags;
 
-  constructor(context, mainBranch = 'master') {
+  constructor(context, mainBranch = "master") {
     this.context = context;
     this.mainBranch = mainBranch;
     this.releases = new Map();
@@ -27,7 +27,9 @@ export default class Git {
     if (!this.#releaseTags) {
       const tags = await this.git.tags();
       // Filter tags to include only those that match semver and are official releases
-      const semverTags = tags.all.filter((tag) => semver.valid(tag) && !tag.includes('-') && !tag.includes('v'));
+      const semverTags = tags.all.filter(
+        (tag) => semver.valid(tag) && !tag.includes("-") && !tag.includes("v"),
+      );
       semverTags.sort((a, b) => semver.compare(a, b));
       this.#releaseTags = semverTags;
     }
@@ -39,7 +41,7 @@ export default class Git {
   }
 
   async loadReleases(tags = null) {
-    const tagsToFetch = tags || await this.releaseTags();
+    const tagsToFetch = tags || (await this.releaseTags());
     if (!tags) {
       await this.loadMainBranch();
     }
@@ -87,7 +89,7 @@ export default class Git {
       });
       if (labels.length >= 1) {
         // using this emoji to show it's been labeled by the bot
-        labels.push('🏷️ bot');
+        labels.push("🏷️ bot");
       }
     }
     return labels;
@@ -108,10 +110,9 @@ export default class Git {
     const promises = [];
     [...prIds].forEach((prId) => {
       promises.push(
-        this.getReleaseLabels(prId, verbose, excludeCherries)
-          .then((labels) => {
-            prs.push({ prId, labels });
-          }),
+        this.getReleaseLabels(prId, verbose, excludeCherries).then((labels) => {
+          prs.push({ prId, labels });
+        }),
       );
     });
     await Promise.all(promises);

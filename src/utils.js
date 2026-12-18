@@ -17,22 +17,21 @@
  * under the License.
  */
 
-import { spawn } from 'child_process';
-
-import { readFile } from 'fs/promises';
-import { fileURLToPath } from 'url';
-import path from 'path';
+import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 async function loadPackageJson() {
   try {
-    const packageJsonPath = path.join(dirname, '../package.json');
-    const data = await readFile(packageJsonPath, 'utf8');
+    const packageJsonPath = path.join(dirname, "../package.json");
+    const data = await readFile(packageJsonPath, "utf8");
     const packageJson = JSON.parse(data);
     return packageJson;
   } catch (error) {
-    console.error('Error reading package.json:', error);
+    console.error("Error reading package.json:", error);
     return null;
   }
 }
@@ -42,10 +41,14 @@ export async function currentPackageVersion() {
 }
 
 export function runShellCommand({
-  command, raiseOnError = true, exitOnError = true, cwd = null, dryRun = false,
+  command,
+  raiseOnError = true,
+  exitOnError = true,
+  cwd = null,
+  dryRun = false,
 }) {
   return new Promise((resolve, reject) => {
-    const args = command.split(/\s+/).filter((s) => !!s && s !== '\\');
+    const args = command.split(/\s+/).filter((s) => !!s && s !== "\\");
     const spawnOptions = {
       shell: true,
       cwd,
@@ -59,24 +62,24 @@ export function runShellCommand({
     }
 
     if (dryRun) {
-      resolve({ stdout: '', stderr: '' });
+      resolve({ stdout: "", stderr: "" });
       return;
     }
     const child = spawn(args.shift(), args, spawnOptions);
-    let stdout = '';
-    let stderr = '';
+    let stdout = "";
+    let stderr = "";
 
-    child.stdout.on('data', (data) => {
+    child.stdout.on("data", (data) => {
       console.log(data.toString());
       stdout += data.toString();
     });
 
-    child.stderr.on('data', (data) => {
+    child.stderr.on("data", (data) => {
       console.log(data.toString());
       stderr += data.toString();
     });
 
-    child.on('close', (code) => {
+    child.on("close", (code) => {
       if (code !== 0) {
         const msg = `Command failed with exit code ${code}: ${stderr}`;
         console.error(msg);
@@ -92,7 +95,7 @@ export function runShellCommand({
       resolve({ stdout, stderr });
     });
 
-    child.on('error', (err) => {
+    child.on("error", (err) => {
       reject(err);
     });
   });
@@ -117,12 +120,12 @@ export function parsePinnedRequirementsTree(requirements) {
    * }
    */
   const lines = requirements
-    .split('\n')
-    .filter((line) => !line.startsWith('#')) // this removes comments at the top/bottom but not vias since they are indented
+    .split("\n")
+    .filter((line) => !line.startsWith("#")) // this removes comments at the top/bottom but not vias since they are indented
     .map((line) => line.trim().toLowerCase())
-    .filter((line) => !line.startsWith('# via -r ')) // this removes funky lines refing other files
-    .filter((line) => !line.startsWith('-e ')) // this removes funky lines refing other files
-    .filter((line) => !line.includes('-r ')) // this removes funky lines refing other files
+    .filter((line) => !line.startsWith("# via -r ")) // this removes funky lines refing other files
+    .filter((line) => !line.startsWith("-e ")) // this removes funky lines refing other files
+    .filter((line) => !line.includes("-r ")) // this removes funky lines refing other files
     .filter((line) => !!line); // this removes empty lines
 
   const depsObject = {};
@@ -135,17 +138,21 @@ export function parsePinnedRequirementsTree(requirements) {
       const version = depMatch[2].trim();
       if (currentDep && depsObject[currentDep] === undefined) {
         depsObject[currentDep] = {
-          version, vias: [], deps: [],
+          version,
+          vias: [],
+          deps: [],
         };
       } else if (version) {
         depsObject[currentDep].version = version;
       }
     } else {
-      const viaLib = line.replace('# via', '').trim().replace('#', '').trim();
+      const viaLib = line.replace("# via", "").trim().replace("#", "").trim();
       if (viaLib && currentDep) {
         if (depsObject[viaLib] === undefined) {
           depsObject[viaLib] = {
-            deps: [], version: null, vias: [],
+            deps: [],
+            version: null,
+            vias: [],
           };
         }
         depsObject[viaLib].deps.push(currentDep);
@@ -175,8 +182,8 @@ export function mergeParsedRequirementsTree(obj1, obj2) {
 }
 
 export function compareSemVer(a, b) {
-  const splitA = a.split('.').map(Number);
-  const splitB = b.split('.').map(Number);
+  const splitA = a.split(".").map(Number);
+  const splitB = b.split(".").map(Number);
 
   // eslint-disable-next-line no-plusplus
   for (let i = 0; i < 3; i++) {
