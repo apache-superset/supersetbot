@@ -17,20 +17,20 @@
  * under the License.
  */
 export const ORG_LIST = [
-  'preset-io',
-  'airbnb',
-  'dropbox',
-  'lyft',
-  'Turing',
-  'Superset-Community-Partners',
-  'CybercentreCanada',
-  'TechAudit-BI',
+  "preset-io",
+  "airbnb",
+  "dropbox",
+  "lyft",
+  "Turing",
+  "Superset-Community-Partners",
+  "CybercentreCanada",
+  "TechAudit-BI",
 ];
 export const PROTECTED_LABEL_PATTERNS = [
-  'protected.*',
-  'released.*',
-  'hold.*',
-  '^v\\d+(\\.\\d+)*$',
-  '(🚢|🍒|🎯).*',
+  "protected.*",
+  "released.*",
+  "hold.*",
+  "^v\\d+(\\.\\d+)*$",
+  "(🚢|🍒|🎯).*",
 ];
-export const COMMITTER_TEAM = 'apache/superset-committers';
+export const COMMITTER_TEAM = "apache/superset-committers";

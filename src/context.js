@@ -17,7 +17,7 @@
  * under the License.
  */
 
-import { parseArgsStringToArgv } from 'string-argv';
+import { parseArgsStringToArgv } from "string-argv";
 
 class Context {
   constructor(source) {
@@ -28,8 +28,8 @@ class Context {
     this.logs = [];
     this.repo = null;
     this.optToEnvMap = {
-      issue: 'GITHUB_ISSUE_NUMBER',
-      repo: 'GITHUB_REPOSITORY',
+      issue: "GITHUB_ISSUE_NUMBER",
+      repo: "GITHUB_REPOSITORY",
     };
   }
 
@@ -53,9 +53,12 @@ class Context {
 
   processOptions(command, requiredOptions = []) {
     const raw = command.parent?.rawArgs;
-    this.command = '???';
+    this.command = "???";
     if (raw) {
-      this.command = raw.map((s) => (s.includes(' ') ? `"${s}"` : s)).join(' ').replace('node ', '');
+      this.command = raw
+        .map((s) => (s.includes(" ") ? `"${s}"` : s))
+        .join(" ")
+        .replace("node ", "");
     }
     this.options = { ...command.opts(), ...command.parent.opts() };
 
@@ -68,8 +71,8 @@ class Context {
     this.requireOptions(requiredOptions, this.options);
     this.issueNumber = this.options.issue;
 
-    if (this.source === 'GHA') {
-      this.options.actor = process.env.GITHUB_ACTOR || 'UNKNOWN';
+    if (this.source === "GHA") {
+      this.options.actor = process.env.GITHUB_ACTOR || "UNKNOWN";
       this.options.repo = process.env.GITHUB_REPOSITORY;
     }
     this.repo = this.options.repo;
@@ -100,9 +103,7 @@ class Context {
     process.exit(code);
   }
 
-  commandWrapper({
-    func, successMsg, errorMsg = null, verbose = false, dryRun = false,
-  }) {
+  commandWrapper({ func, successMsg, errorMsg = null, verbose = false, dryRun = false }) {
     return async (...args) => {
       let resp;
       let hasError = false;
@@ -121,7 +122,7 @@ class Context {
         } else {
           this.logError(error);
         }
-        throw (error);
+        throw error;
       }
       if (successMsg && !hasError) {
         this.logSuccess(successMsg);
@@ -132,17 +133,17 @@ class Context {
 
   doneComment() {
     const msgs = [...this.logs, ...this.errorLogs];
-    let comment = '';
+    let comment = "";
     comment += `> \`${this.command}\`\n`;
-    comment += '```\n';
-    comment += msgs.join('\n');
-    comment += '\n```';
+    comment += "```\n";
+    comment += msgs.join("\n");
+    comment += "\n```";
     return comment;
   }
 
   async onDone() {
     let msg;
-    if (this.source === 'GHA') {
+    if (this.source === "GHA") {
       msg = this.doneComment();
     }
     return msg;

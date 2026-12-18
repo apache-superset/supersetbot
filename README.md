@@ -2,7 +2,6 @@
 
 <img width="300" alt="Screenshot 2024-04-02 at 11 03 46 PM" src="https://github.com/apache-superset/supersetbot/assets/487433/c3eb1414-f760-48d3-8a69-c99788247966">
 
-
 supersetbot is a utility bot that streamlines GitHub operations, CI/CD workflows, and release management for Apache Superset.
 
 The bot can be used as a local CLI OR, for a subset of fitted use cases, can be invoked directly from GitHub comments using `@supersetbot` commands.
@@ -19,12 +18,14 @@ Because it's its own npm app, it can be tested/deployed/used in isolation from t
 ## Installation
 
 ### Global Installation
+
 ```bash
 nvm use 20
 npm install -g supersetbot
 ```
 
 ### Local Development
+
 ```bash
 git clone https://github.com/apache-superset/supersetbot.git
 cd supersetbot
@@ -50,17 +51,20 @@ Global Options:
 #### Label Management
 
 **Add a label to an issue or PR**
+
 ```bash
 supersetbot label "v3.0" -i 12345
 supersetbot label "enhancement" -i 12345 -r apache/superset
 ```
 
 **Remove a label from an issue or PR**
+
 ```bash
 supersetbot unlabel "needs-review" -i 12345
 ```
 
 **Add organization label based on author**
+
 ```bash
 supersetbot orglabel -i 12345
 ```
@@ -68,17 +72,20 @@ supersetbot orglabel -i 12345
 #### Release Management
 
 **Auto-label a PR with its release version**
+
 ```bash
 supersetbot release-label-pr 12345
 supersetbot release-label-pr 12345 --exclude-cherries  # Exclude cherry-picked commits
 ```
 
 **Batch label PRs for a specific release**
+
 ```bash
 supersetbot release-label v3.0.0
 ```
 
 **Auto-label multiple merged PRs**
+
 ```bash
 supersetbot release-label-prs --search "merged:>2024-01-01" --pages 5
 ```
@@ -86,6 +93,7 @@ supersetbot release-label-prs --search "merged:>2024-01-01" --pages 5
 #### Python Dependencies
 
 **Bump Python dependencies**
+
 ```bash
 # Update all dependencies
 supersetbot bump-python
@@ -103,6 +111,7 @@ supersetbot bump-python --limit 5 --only-base
 #### Docker Operations
 
 **Generate Docker build commands**
+
 ```bash
 # Build lean image
 supersetbot docker --preset lean --platform linux/amd64
@@ -122,6 +131,7 @@ share a Dockerfile (`dev`/`lean`/`py311`/`py312` by default); presets with
 their own Dockerfile (`websocket`, `dockerize`) don't gain a cache-sharing
 benefit from being bundled in, though they can still be included for
 convenience.
+
 ```bash
 # Bake the default presets (dev, lean, py311, py312)
 supersetbot bake --platform linux/amd64
@@ -136,6 +146,7 @@ supersetbot bake --dry-run
 #### Utility Commands
 
 **Get version**
+
 ```bash
 supersetbot version
 ```
@@ -196,7 +207,7 @@ npm run lint
 
 ### Testing
 
-supersetbot uses Jest with ES modules support:
+supersetbot uses Vitest:
 
 ```bash
 # Run all tests
@@ -269,7 +280,7 @@ on npmjs.com and recreate it.
 ### Code Style
 
 - ES modules with `import`/`export` syntax
-- ESLint with Airbnb configuration
+- Oxlint for code linting and Oxfmt for code formatting.
 - Async/await for asynchronous operations
 - Commander.js for CLI structure
 

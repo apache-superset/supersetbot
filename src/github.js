@@ -1,18 +1,21 @@
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
-import toml from 'toml';
-import { Octokit } from '@octokit/rest';
-import { throttling } from '@octokit/plugin-throttling';
+import toml from "toml";
+import { Octokit } from "@octokit/rest";
+import { throttling } from "@octokit/plugin-throttling";
 
-import { ORG_LIST, PROTECTED_LABEL_PATTERNS, COMMITTER_TEAM } from './metadata.js';
+import { ORG_LIST, PROTECTED_LABEL_PATTERNS, COMMITTER_TEAM } from "./metadata.js";
 import {
-  runShellCommand, shuffleArray, parsePinnedRequirementsTree, mergeParsedRequirementsTree,
+  runShellCommand,
+  shuffleArray,
+  parsePinnedRequirementsTree,
+  mergeParsedRequirementsTree,
   compareSemVer,
-} from './utils.js';
+} from "./utils.js";
 
-const reqsFiles = ['requirements/base.txt', 'requirements/development.txt'];
+const reqsFiles = ["requirements/base.txt", "requirements/development.txt"];
 
 class Github {
   #userInTeamCache;
@@ -24,7 +27,7 @@ class Github {
     this.issueNumber = issueNumber;
     const githubToken = token || process.env.GITHUB_TOKEN;
     if (!githubToken) {
-      const msg = 'GITHUB_TOKEN is not set';
+      const msg = "GITHUB_TOKEN is not set";
       this.context.logError(msg);
       this.context.exit(1);
     }
@@ -33,17 +36,21 @@ class Github {
     this.octokit = new throttledOctokit({
       auth: githubToken,
       throttle: {
-        id: 'supersetbot',
+        id: "supersetbot",
         onRateLimit: (retryAfter, options, octokit, retryCount) => {
           const howManyRetries = 10;
-          octokit.log.warn(`Retry ${retryCount} out of ${howManyRetries} - retrying in ${retryAfter} seconds!`);
+          octokit.log.warn(
+            `Retry ${retryCount} out of ${howManyRetries} - retrying in ${retryAfter} seconds!`,
+          );
           if (retryCount < howManyRetries) {
             return true;
           }
           return false;
         },
         onSecondaryRateLimit: (retryAfter, options, octokit) => {
-          octokit.log.warn(`SecondaryRateLimit detected for request ${options.method} ${options.url}`);
+          octokit.log.warn(
+            `SecondaryRateLimit detected for request ${options.method} ${options.url}`,
+          );
         },
       },
     });
@@ -52,7 +59,7 @@ class Github {
   }
 
   unPackRepo() {
-    const [owner, repo] = this.context.repo.split('/');
+    const [owner, repo] = this.context.repo.split("/");
     return { repo, owner };
   }
 
@@ -165,7 +172,7 @@ class Github {
   }
 
   async searchMergedPRs({
-    query = '',
+    query = "",
     onlyUnlabeled = true,
     verbose = false,
     startPage = 0,
@@ -232,9 +239,10 @@ class Github {
     }
 
     // Extract existing labels with the given prefixes
-    const prefixes = ['🚢', '🍒', '🎯', '🏷️'];
-    const existingPrefixLabels = targetLabels
-      .filter((label) => prefixes.some((s) => typeof (label) === 'string' && label.startsWith(s)));
+    const prefixes = ["🚢", "🍒", "🎯", "🏷️"];
+    const existingPrefixLabels = targetLabels.filter((label) =>
+      prefixes.some((s) => typeof label === "string" && label.startsWith(s)),
+    );
 
     // Labels to add
     const labelsToAdd = labels.filter((label) => !existingPrefixLabels.includes(label));
@@ -258,11 +266,15 @@ class Github {
 
     // Remove labels
     if (labelsToRemove.length > 0 && !dryRun) {
-      await Promise.all(labelsToRemove.map((label) => this.octokit.issues.removeLabel({
-        ...this.unPackRepo(),
-        issue_number: prId,
-        name: label,
-      })));
+      await Promise.all(
+        labelsToRemove.map((label) =>
+          this.octokit.issues.removeLabel({
+            ...this.unPackRepo(),
+            issue_number: prId,
+            name: label,
+          }),
+        ),
+      );
     }
     this.context.logSuccess(`synched labels for PR ${prId} with labels ${labels}`);
   }
@@ -273,7 +285,7 @@ class Github {
       return isInTeam;
     }
 
-    const [org, teamSlug] = team.split('/');
+    const [org, teamSlug] = team.split("/");
     const wrapped = this.context.commandWrapper({
       func: this.octokit.teams.getMembershipForUserInOrg,
       errorMsg: `User "${username}" is not authorized to alter protected labels.`,
@@ -284,7 +296,7 @@ class Github {
       team_slug: teamSlug,
       username,
     });
-    isInTeam = resp?.data?.state === 'active';
+    isInTeam = resp?.data?.state === "active";
     this.#userInTeamCache.set([username, team], isInTeam);
     return isInTeam;
   }
@@ -301,12 +313,12 @@ class Github {
     const cwd = process.cwd();
     /* eslint-disable no-restricted-syntax, no-await-in-loop */
     for (const reqsFile of reqsFiles) {
-      if (onlyBase && reqsFile !== 'requirements/base.txt') {
+      if (onlyBase && reqsFile !== "requirements/base.txt") {
         // eslint-disable-next-line no-continue
         continue;
       }
       const reqsFilePath = path.join(cwd, reqsFile);
-      const reqsData = await fs.promises.readFile(reqsFilePath, 'utf8');
+      const reqsData = await fs.promises.readFile(reqsFilePath, "utf8");
       const pinnedReqs = parsePinnedRequirementsTree(reqsData);
       subPackages = mergeParsedRequirementsTree(subPackages, pinnedReqs);
     }
@@ -324,18 +336,24 @@ class Github {
   }
 
   async createAllBumpPRs({
-    verbose = false, dryRun = false, useCurrentRepo = false, limit = null, shuffle = true,
-    group = null, includeSubpackages = false, onlyBase = false,
+    verbose = false,
+    dryRun = false,
+    useCurrentRepo = false,
+    limit = null,
+    shuffle = true,
+    group = null,
+    includeSubpackages = false,
+    onlyBase = false,
   }) {
     const cwd = process.cwd();
-    const tomlFilePath = path.join(cwd, 'pyproject.toml');
+    const tomlFilePath = path.join(cwd, "pyproject.toml");
 
     // Parse dependencies from pyproject.yml
     let data;
     try {
-      data = await fs.promises.readFile(tomlFilePath, 'utf8');
+      data = await fs.promises.readFile(tomlFilePath, "utf8");
     } catch (error) {
-      console.error('Error reading ./pyproject.toml');
+      console.error("Error reading ./pyproject.toml", error);
       this.context.exit(1);
     }
     const parsedData = toml.parse(data);
@@ -344,8 +362,8 @@ class Github {
     let deps = parsedData.project.dependencies;
     if (group) {
       console.log(`Processing group: ${group}`);
-      const optDeps = parsedData.project['optional-dependencies'];
-      if (group === 'all') {
+      const optDeps = parsedData.project["optional-dependencies"];
+      if (group === "all") {
         deps = Object.keys(optDeps).flatMap((k) => optDeps[k]);
       } else {
         deps = optDeps[group];
@@ -356,7 +374,7 @@ class Github {
       if (onlyBase) {
         deps = [];
         for (const k in tree) {
-          if (tree[k].vias.includes('apache-superset (pyproject.toml)')) {
+          if (tree[k].vias.includes("apache-superset (pyproject.toml)")) {
             deps.push(k);
           }
         }
@@ -374,7 +392,11 @@ class Github {
       console.log(`Processing library: ${pythonPackage}`);
       try {
         const url = await this.createBumpLibPullRequest({
-          pythonPackage, verbose, dryRun, useCurrentRepo, includeSubpackages,
+          pythonPackage,
+          verbose,
+          dryRun,
+          useCurrentRepo,
+          includeSubpackages,
         });
         if (url) {
           prsCreated += 1;
@@ -390,39 +412,44 @@ class Github {
 
   async rebase({ verbose = false }) {
     const shellOptions = {
-      verbose, raiseOnError: true, exitOnError: false,
+      verbose,
+      raiseOnError: true,
+      exitOnError: false,
     };
     await runShellCommand({ command: 'git config user.name "GitHub Action"', ...shellOptions });
-    await runShellCommand({ command: 'git config user.email "action@github.com"', ...shellOptions });
-    await runShellCommand({ command: 'git pull --rebase origin master', ...shellOptions });
-    await runShellCommand({ command: 'git push', ...shellOptions });
+    await runShellCommand({
+      command: 'git config user.email "action@github.com"',
+      ...shellOptions,
+    });
+    await runShellCommand({ command: "git pull --rebase origin master", ...shellOptions });
+    await runShellCommand({ command: "git push", ...shellOptions });
   }
 
   async searchExistingPRs(branchName) {
-    const owner = this.context.repo.split('/')[0];
+    const owner = this.context.repo.split("/")[0];
     const resp = await this.octokit.rest.pulls.list({
       ...this.unPackRepo(),
-      state: 'open',
+      state: "open",
       head: `${owner}:${branchName}`,
     });
     return resp.data;
   }
 
   processPythonReqsDiffOutput(rawOutput) {
-    const lines = rawOutput.split('\n');
+    const lines = rawOutput.split("\n");
     const result = {};
 
     lines.forEach((line) => {
       // Filter out lines that do not contain a change in library version
-      if (!line.includes('==')) {
+      if (!line.includes("==")) {
         return;
       }
 
-      const isDeletion = line.startsWith('-');
-      const isAddition = line.startsWith('+');
+      const isDeletion = line.startsWith("-");
+      const isAddition = line.startsWith("+");
       if (isDeletion || isAddition) {
         // Extract lib name and version
-        const [pythonPackage, version] = line.slice(1).split('==');
+        const [pythonPackage, version] = line.slice(1).split("==");
         const lib = pythonPackage.toLowerCase();
 
         // Ensure the lib entry exists in the result object
@@ -446,18 +473,18 @@ class Github {
     // Fixes '-e file:.' lines and strips absolute paths before 'requirements/' in '# -r' lines
     try {
       // Read the file
-      const content = await fs.promises.readFile(filePath, { encoding: 'utf-8' });
+      const content = await fs.promises.readFile(filePath, { encoding: "utf-8" });
 
       let needsUpdate = false;
       // Process each line
-      const updatedLines = content.split('\n').map((line) => {
-        if (line.startsWith('-e file:') && !line.startsWith('-e file:.')) {
+      const updatedLines = content.split("\n").map((line) => {
+        if (line.startsWith("-e file:") && !line.startsWith("-e file:.")) {
           needsUpdate = true;
-          return '-e file:.';
+          return "-e file:.";
         }
         if (/^\s*#\s*-r\s+\S*requirements\//.test(line)) {
           // Replace everything before 'requirements/' with '# -r requirements/'
-          const fixedLine = line.replace(/#\s*-r\s+\S*requirements\//, '#   -r requirements/');
+          const fixedLine = line.replace(/#\s*-r\s+\S*requirements\//, "#   -r requirements/");
 
           if (fixedLine !== line) {
             needsUpdate = true;
@@ -469,46 +496,58 @@ class Github {
 
       // Join the lines back and write to the file if any changes were made
       if (needsUpdate) {
-        await fs.promises.writeFile(filePath, updatedLines.join('\n'), { encoding: 'utf-8' });
+        await fs.promises.writeFile(filePath, updatedLines.join("\n"), { encoding: "utf-8" });
       }
     } catch (error) {
-      console.error('Error updating the file:', error);
+      console.error("Error updating the file:", error);
     }
   }
 
   async createBumpLibPullRequest({
-    pythonPackage, verbose = false, dryRun = false,
-    useCurrentRepo = false, includeSubpackages = false,
+    pythonPackage,
+    verbose = false,
+    dryRun = false,
+    useCurrentRepo = false,
+    includeSubpackages = false,
   }) {
-    const cwd = './';
+    const cwd = "./";
 
     const shellOptions = {
-      cwd, verbose, raiseOnError: true, exitOnError: false,
+      cwd,
+      verbose,
+      raiseOnError: true,
+      exitOnError: false,
     };
 
     if (!useCurrentRepo) {
-      shellOptions.cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'update-'));
+      shellOptions.cwd = fs.mkdtempSync(path.join(os.tmpdir(), "update-"));
       if (verbose) {
-        console.log('CWD:', shellOptions.cwd);
+        console.log("CWD:", shellOptions.cwd);
       }
 
       // Clone the repo
-      await runShellCommand({ command: `GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 git@github.com:${this.context.repo}.git ${shellOptions.cwd}`, ...shellOptions });
+      await runShellCommand({
+        command: `GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 git@github.com:${this.context.repo}.git ${shellOptions.cwd}`,
+        ...shellOptions,
+      });
     } else {
-      await runShellCommand({ command: 'git checkout master', ...shellOptions });
-      await runShellCommand({ command: 'git reset --hard', ...shellOptions });
-      await runShellCommand({ command: 'git clean -f', ...shellOptions });
+      await runShellCommand({ command: "git checkout master", ...shellOptions });
+      await runShellCommand({ command: "git reset --hard", ...shellOptions });
+      await runShellCommand({ command: "git clean -f", ...shellOptions });
     }
 
     let pythonPackages = [pythonPackage];
     if (includeSubpackages) {
       pythonPackages = await this.allDescendantPackages(pythonPackage);
     }
-    console.log('Packages to bump', pythonPackages);
+    console.log("Packages to bump", pythonPackages);
     // Upgrade pacakge
     for (const lib of pythonPackages) {
       try {
-        await runShellCommand({ command: `./scripts/uv-pip-compile.sh -P ${lib}`, ...shellOptions });
+        await runShellCommand({
+          command: `./scripts/uv-pip-compile.sh -P ${lib}`,
+          ...shellOptions,
+        });
       } catch (error) {
         console.error(`Error bumping "${lib}":`, error);
       }
@@ -518,13 +557,16 @@ class Github {
     }
 
     // Diffing
-    let rawDiff = await runShellCommand({ command: 'git diff --color=never --unified=0', ...shellOptions });
+    let rawDiff = await runShellCommand({
+      command: "git diff --color=never --unified=0",
+      ...shellOptions,
+    });
     rawDiff = rawDiff.stdout;
 
     const libsBeforeAfter = this.processPythonReqsDiffOutput(rawDiff);
     if (verbose && rawDiff) {
-      console.log('Diff:', rawDiff);
-      console.log('Libs before/after:', libsBeforeAfter);
+      console.log("Diff:", rawDiff);
+      console.log("Libs before/after:", libsBeforeAfter);
     }
 
     let hasChanges = false;
@@ -537,7 +579,7 @@ class Github {
     }
 
     if (!hasChanges) {
-      console.log('No changes detected');
+      console.log("No changes detected");
     } else {
       const lib = pythonPackage;
       const { before = null, after = null } = libsBeforeAfter[lib] || {};
@@ -552,21 +594,21 @@ class Github {
       await runShellCommand({ command: `git checkout -b ${branchName}`, ...shellOptions });
 
       // Commit changes
-      await runShellCommand({ command: 'git add .', ...shellOptions });
+      await runShellCommand({ command: "git add .", ...shellOptions });
       await runShellCommand({ command: `git commit -m "${commitMessage}"`, ...shellOptions });
 
       // Make a tree representation of the dependencies
       const tree = await this.getSubPackageTree();
-      let depTree = '';
+      let depTree = "";
       // eslint-disable-next-line no-inner-declarations
       function recurseVias(library, level = 0) {
-        depTree += `${'  '.repeat(level) + library}\n`;
+        depTree += `${"  ".repeat(level) + library}\n`;
         tree[library].vias.forEach((child) => recurseVias(child, level + 1));
         return depTree;
       }
       depTree = recurseVias(lib);
 
-      const tbt = '```';
+      const tbt = "```";
       const body = `Updates the python "${lib}" library version from ${before} to ${after}. \n\nGenerated by @supersetbot 🦾\n\n🌳:\n${tbt}\n${depTree}${tbt}`;
 
       if (dryRun) {
@@ -584,7 +626,7 @@ class Github {
               ...this.unPackRepo(),
               title: commitMessage,
               head: branchName,
-              base: 'master',
+              base: "master",
               body,
             });
             console.log(`Pull request created: ${resp.data.html_url}`);
@@ -594,7 +636,7 @@ class Github {
             await this.octokit.issues.addLabels({
               ...this.unPackRepo(),
               issue_number: prNumber,
-              labels: ['supersetbot'],
+              labels: ["supersetbot"],
             });
             return resp.data.html_url;
           } catch (error) {
@@ -602,7 +644,7 @@ class Github {
             throw error; // Rethrow the error if you want the caller to handle it
           }
         } else {
-          console.log('PR already exists:', existingPRs[0].html_url);
+          console.log("PR already exists:", existingPRs[0].html_url);
         }
       }
     }
