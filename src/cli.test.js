@@ -1,52 +1,104 @@
-import { runShellCommand } from './utils';
+import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { test, expect, beforeEach, afterEach, describe, vi } from "vitest";
+import getCLI from "./cli.js";
+import Context from "./context.js";
 
-beforeEach(() => {
-  process.env.GITHUB_REPOSITORY = 'apache/superset';
-});
+describe("cli.js", () => {
+  let program;
+  let log;
 
-afterEach(() => {
-  delete process.env.GITHUB_REPOSITORY;
-});
-
-describe('CLI Test', () => {
-  test.each([
-    ['./src/supersetbot docker --preset dev --dry-run', '--target dev'],
-    ['./src/supersetbot docker --preset superset --dry-run', '--target superset'],
-    ['./src/supersetbot docker --preset lean --dry-run', '--target lean'],
-    ['./src/supersetbot docker --dry-run', ' --target superset'],
-  ])('returns %s for release %s', async (command, contains) => {
-    const result = await runShellCommand({ command, exitOnError: false });
-    const output = result.stdout.toString();
-    expect(output).toContain(contains);
+  beforeEach(() => {
+    vi.stubEnv("GITHUB_REPOSITORY", "apache/superset");
+    vi.stubEnv("GITHUB_TOKEN", "github_token_used_for_test");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input, { method } = {}) => {
+        const url = new URL(input);
+        if (
+          method === "GET" &&
+          url.origin === "https://api.github.com" &&
+          url.pathname === "/repos/apache/superset/tags"
+        ) {
+          return Response.json([{ name: "4.1.2" }]);
+        }
+        throw new Error(`Unexpected fetch: ${method} ${url}`);
+      }),
+    );
+    log = vi.spyOn(console, "log").mockImplementation(() => {});
+    program = getCLI(new Context("CLI")).exitOverride();
   });
-});
 
-describe('bake CLI', () => {
-  const bakeFileOutput = 'test-bake-cli-output.json';
-
-  afterEach(async () => {
-    await runShellCommand({ command: `rm -f ${bakeFileOutput}`, exitOnError: false });
+  afterEach(() => {
+    log.mockRestore();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
-  test('writes a bake file covering the default presets and dry-runs the bake command', async () => {
-    const result = await runShellCommand({
-      command: `./src/supersetbot bake --dry-run --output ${bakeFileOutput}`,
-      exitOnError: false,
+  describe("docker", () => {
+    test.each([
+      ["dev", ["--preset", "dev"], "dev"],
+      ["superset", ["--preset", "superset"], "superset"],
+      ["lean", ["--preset", "lean"], "lean"],
+      ["the default preset", [], "superset"],
+    ])("dry-runs the build for %s", async (_name, args, target) => {
+      await program.parseAsync(["docker", "--dry-run", ...args], { from: "user" });
+
+      expect(log).toHaveBeenCalledWith(
+        expect.stringMatching(
+          new RegExp(`^dry-run: docker buildx build[\\s\\S]*--target ${target}\\b`),
+        ),
+      );
     });
-    const output = result.stdout.toString();
-    expect(output).toContain(`Wrote bake file to ${bakeFileOutput} covering: dev, lean, py311, py312`);
-    expect(output).toContain(`dry-run: docker buildx bake -f ${bakeFileOutput}`);
-
-    const bakeFile = JSON.parse(await (await import('node:fs')).promises.readFile(bakeFileOutput, 'utf8'));
-    expect(Object.keys(bakeFile.target)).toEqual(['dev', 'lean', 'py311', 'py312']);
   });
 
-  test('--presets narrows which targets get written', async () => {
-    const result = await runShellCommand({
-      command: `./src/supersetbot bake --dry-run --presets websocket dockerize --output ${bakeFileOutput}`,
-      exitOnError: false,
+  describe("bake", () => {
+    let outputDir;
+    let bakeFileOutput;
+
+    beforeEach(async () => {
+      outputDir = await mkdtemp(join(tmpdir(), "supersetbot-bake-"));
+      bakeFileOutput = join(outputDir, "bake.json");
     });
-    const output = result.stdout.toString();
-    expect(output).toContain(`Wrote bake file to ${bakeFileOutput} covering: websocket, dockerize`);
+
+    afterEach(async () => {
+      await rm(outputDir, { recursive: true, force: true });
+    });
+
+    test("writes a bake file covering the default presets and dry-runs the bake command", async () => {
+      await program.parseAsync(["bake", "--dry-run", "--output", bakeFileOutput], { from: "user" });
+
+      expect(log).toHaveBeenCalledWith(
+        `Wrote bake file to ${bakeFileOutput} covering: dev, lean, py311, py312`,
+      );
+      expect(log).toHaveBeenCalledWith(`dry-run: docker buildx bake -f ${bakeFileOutput}`);
+
+      const bakeFile = JSON.parse(await readFile(bakeFileOutput, "utf8"));
+      expect(Object.keys(bakeFile.target)).toEqual(["dev", "lean", "py311", "py312"]);
+    });
+
+    test("--presets narrows which targets get written", async () => {
+      await program.parseAsync(
+        ["bake", "--dry-run", "--presets", "websocket", "dockerize", "--output", bakeFileOutput],
+        { from: "user" },
+      );
+
+      expect(log).toHaveBeenCalledWith(
+        `Wrote bake file to ${bakeFileOutput} covering: websocket, dockerize`,
+      );
+
+      const bakeFile = JSON.parse(await readFile(bakeFileOutput, "utf8"));
+      expect(Object.keys(bakeFile.target)).toEqual(["websocket", "dockerize"]);
+    });
   });
+});
+
+test("the supersetbot executable lists its commands in --help", async () => {
+  const { stdout } = await promisify(execFile)("./src/supersetbot", ["--help"]);
+
+  expect(stdout).toContain("Usage: supersetbot");
+  expect(stdout).toMatch(/^\s+bake \[options\]/m);
 });
